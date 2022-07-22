@@ -1,16 +1,16 @@
 #!/bin/sh
 
+
+echo CALLED >> ~/out.txt
+
 for battery in /sys/class/power_supply/BAT?
 do
 	# Get its remaining capacity and charge status.
 	capacity=$(cat "$battery"/capacity 2>/dev/null) || break
 	status=$(sed "s/[Dd]ischarging/DC/;s/[Nn]ot charging/🛑/;s/[Cc]harging/C/;s/[Uu]nknown/♻️/;s/[Ff]ull//" "$battery"/status)
 
-    if [ -f /tmp/acstat ] && [ $status = "C" ]; then
-        rm /tmp/acstat
+    if [ -f /tmp/acstat ]; then
         dunstify -a center --timeout=1500 -i "$pOS_NOTIF_IMG_DIR/battery-charge.png" ""
-    elif [ ! -f /tmp/acstat ] && [ $status = "DC" ]; then
-        echo $status > /tmp/acstat
     fi
 
 	if [ "$capacity" -le 20 ]; then
