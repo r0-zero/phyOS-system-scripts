@@ -1,9 +1,110 @@
 #!/bin/sh
 
-# Map the caps lock key to super...
-/usr/bin/setxkbmap -option caps:super
-# But when it is pressed only once, treat it as escape.
-killall xcape 2>/dev/null ; /usr/bin/xcape -e 'Super_L=Escape'
-# Map the menu button to right super as well.
-/usr/bin/xmodmap -e 'keycode 135 = Super_R'
-/usr/bin/xset r rate 250 40
+# Key remaps for the current X session:
+#   - Caps Lock acts as Super while held and as Escape when tapped alone
+#   - the Menu key acts as right Super
+#   - key repeat: 250 ms delay, 40 keys per second
+#
+# A keyboard that is plugged in, or that comes back after a suspend or a
+# USB reset, starts with the X server's default keymap, so the remap is lost
+# on it. The first run in a session therefore also starts a small watcher
+# that applies the remap again whenever an input device is added.
+#
+# Usage:
+#   pOS-remaps          apply the remaps and make sure the watcher runs
+#   pOS-remaps --once   apply the remaps only
+#   pOS-remaps --watch  run the watcher in the foreground
+
+self=$(readlink -f -- "$0")
+uid=$(id -u)
+rundir=${XDG_RUNTIME_DIR:-/tmp}
+
+# Without a reachable X display there is nothing to remap. This also keeps
+# the script harmless when it runs as root from a package hook: the old
+# version killed the user's xcape there and could not start a new one,
+# which left Caps Lock without Escape until the script was run again.
+[ -n "$DISPLAY" ] && xset q >/dev/null 2>&1 || exit 0
+
+apply() {
+	# Re-set the option list instead of appending to it, so repeated runs
+	# do not pile up duplicate entries.
+	opts=$(setxkbmap -query | sed -n 's/^options: *//p')
+	case ",$opts," in
+	*,caps:super,*) ;;
+	*) opts=${opts:+$opts,}caps:super ;;
+	esac
+	setxkbmap -option '' -option "$opts"
+
+	# Map the menu key to right Super as well.
+	xmodmap -e 'keycode 135 = Super_R'
+	xset r rate 250 40
+
+	# xcape reads the keymap when it starts, so restart it after every
+	# keymap change. Only stop our own xcape, never another user's.
+	pkill -x -u "$uid" xcape
+	n=0
+	while pgrep -x -u "$uid" xcape >/dev/null && [ "$n" -lt 20 ]; do
+		sleep 0.1
+		n=$((n + 1))
+	done
+	xcape -e 'Super_L=Escape'
+}
+
+watch() {
+	tag=$(printf '%s' "$DISPLAY" | tr -c 'A-Za-z0-9.' '_')
+	lock="$rundir/pOS-remaps-$tag.lock"
+	fifo="$rundir/pOS-remaps-$tag.fifo"
+	pending="$rundir/pOS-remaps-$tag.pending"
+
+	# One watcher per display. Every child closes fd 9 so the lock is
+	# released as soon as the watcher itself exits.
+	exec 9>"$lock"
+	flock -n 9 || return 0
+
+	rm -f "$fifo" "$pending"
+	mkfifo "$fifo" || return 1
+	udevadm monitor --udev --subsystem-match=input >"$fifo" 9>&- &
+	mon=$!
+
+	# Stop together with the X session.
+	(
+		while xset q >/dev/null 2>&1; do
+			sleep 5
+		done
+		kill "$mon" 2>/dev/null
+	) 9>&- &
+
+	# Lines look like: UDEV [1234.5678] add /devices/.../input23/event5 (input)
+	# A single keyboard brings several of these at once, so wait a moment
+	# and apply the remaps once for the whole burst.
+	while read -r _ _ action devpath _; do
+		[ "$action" = add ] || continue
+		case $devpath in
+		*/event*) ;;
+		*) continue ;;
+		esac
+		[ -e "$pending" ] && continue
+		: >"$pending"
+		(
+			sleep 1
+			rm -f "$pending"
+			"$self" --once
+		) 9>&- &
+	done <"$fifo"
+
+	kill "$mon" 2>/dev/null
+	rm -f "$fifo" "$pending"
+}
+
+case $1 in
+--once)
+	apply
+	;;
+--watch)
+	watch
+	;;
+*)
+	apply
+	command -v udevadm >/dev/null && setsid -f "$self" --watch >/dev/null 2>&1
+	;;
+esac
