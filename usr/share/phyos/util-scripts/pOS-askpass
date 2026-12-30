@@ -1,9 +1,12 @@
 #!/bin/sh
+# phyOS password prompt for sudo -A (SUDO_ASKPASS) and ssh (SSH_ASKPASS).
+# The window is phyos-askpass (r0-zero/phyOS-askpass); this path stays the same so that
+# SUDO_ASKPASS and the programs that call it directly (physettings) keep working.
 
-dbus-launch rofi -dmenu\
-	-p "Password:"\
-	-password\
-	-i\
-	-no-fixed-num-lines\
-	-no-show-icons\
-	-theme "${pOS_CONFIG_DIR}/rofi/askpass/default.rasi"
+askpass=/usr/bin/phyos-askpass
+
+if [ ! -x "$askpass" ]; then
+	echo "pOS-askpass: $askpass is not installed (package phyos-askpass)" >&2
+	exit 1
+fi
+exec "$askpass" "$@"
