@@ -71,7 +71,7 @@ case $chosen in
         allposs=$(xrandr -q | grep "connected" | sed 's/primary//g')
         declare -A screens
         eval `echo "$allposs" | awk -vOFS='=' '/ connected/ {print "screens["$1"]",$3}'`
-        chosen=$(echo ${!screens[@]} | tr ' ' '\n' | rofi $opts -dmenu -p 'Which monitor?')
+        chosen=$(printf '%s\n' "${!screens[@]}" | rofi $opts -dmenu -p 'Which monitor?')
         res=$(echo "${screens[$chosen]}" | cut -d '+' -f 1)
         offset="+$(echo "${screens[$chosen]}" | cut -d '+' -f 2- --output-delimiter=',')"
         sound=$(printf 'Yes\nNo' | rofi -dmenu -p 'Record sound?')
