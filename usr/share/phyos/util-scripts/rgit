@@ -148,7 +148,7 @@ function quote () {
 }
 
 function rgit_dosh() {
-  rgit_foreach "proj_name; echo; echo '$@'; $(quote $@); echo"
+  rgit_foreach "proj_name; echo; echo '$*'; $(quote "$*"); echo"
 }
 
 function do_pull() {
