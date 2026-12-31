@@ -114,9 +114,10 @@ After changing "keys.h", run this script to update your keybindings.
 Change attributes (colors, keys, buttons, app settings) for pdwm. \fBpdwmc --help\fP for available options.
 .RE
 .SH STATUS BAR BLOCKS
-Blocks live in /usr/share/phyos/statusbar and are listed in
-"$HOME/.config/phyos/dwmblocks/statusbar/<name>.cfg"; turn them on in physettings or with
-\fBpOS-make-bar\fP. A block that has nothing to show (no GPU, no player, no VPN...) stays hidden.
+Blocks live in /usr/share/phyos/statusbar. Their default block files are in
+/usr/share/phyos/dwmblocks/statusbar; a file of the same name in
+"$HOME/.config/phyos/dwmblocks/statusbar" wins. Turn blocks on in physettings or with
+\fBpOS-make-bar\fP, which copy the block file to your folder. A block that has nothing to show (no GPU, no player, no VPN...) stays hidden.
 .TP
 .B pOS-updates
 Package updates (pacman, AUR with paru or yay; needs pacman-contrib). Left click lists them,
