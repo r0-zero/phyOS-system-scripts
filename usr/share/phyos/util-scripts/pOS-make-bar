@@ -1,7 +1,10 @@
 #!/bin/bash
 
 
-bars=( $(ls "$HOME/.config/phyos/dwmblocks/statusbar") )
+# blocks in the user's folder, and the ones phyOS ships that are not copied there yet
+udir="$HOME/.config/phyos/dwmblocks/statusbar"
+sdir="/usr/share/phyos/dwmblocks/statusbar"
+bars=( $( { ls "$udir"; ls "$sdir"; } 2>/dev/null | grep '\.cfg$' | sort -u ) )
 declare bars
 vals=$bars
 declare vals
@@ -29,6 +32,10 @@ while true; do
             tput sgr0
         fi
     done
+    # dwmblocks reads the block from the user's folder: copy a shipped one there
+    if [[ ! -e "$udir/${bars[i]}" ]]; then
+        mkdir -p "$udir" && cp "$sdir/${bars[i]}" "$udir/"
+    fi
     sb+="@include \"statusbar/${bars[i]}\",\n"
     c=$(printf "%s\n" "${vals[@]}" | gum choose | tr "\n" " ")
 done
