@@ -12,6 +12,12 @@ restart_dwm() {
 
 [[ -f "$HOME/.config/phyos/phyos.conf" ]] && source "$HOME/.config/phyos/phyos.conf"
 
+# the GTK menu (phyos-powermenu) when POWERMENU_ENGINE is "gtk", or unset and it is installed;
+# POWERMENU_ENGINE="rofi" keeps the rofi menu below. It reads POWERMENU_CONFIRM itself.
+if [[ $POWERMENU_ENGINE != "rofi" ]] && command -v phyos-powermenu > /dev/null; then
+    exec phyos-powermenu "$@"
+fi
+
 dir="$pOS_CONFIG_DIR/rofi/powermenu"
 theme="default"
 
