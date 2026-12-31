@@ -1,0 +1,46 @@
+#!/bin/sh
+# Status bar block: the keyboard layout in use, click to switch.
+#
+# The layouts to switch between are KBD_LAYOUTS (e.g. "us tr de") or the
+# ones set with setxkbmap (setxkbmap -layout us,tr). The layout in use is
+# always moved to the front, so it is the one that types. After a switch,
+# pOS-remaps runs again (Caps Lock as Super/Escape, Menu as Super).
+#
+#   left click / wheel down   next layout
+#   wheel up                  previous layout
+#   right click               list the layouts
+
+signal=17
+command -v setxkbmap >/dev/null 2>&1 || exit 0
+cur=$(setxkbmap -query 2>/dev/null | sed -n 's/^layout: *//p')
+[ -n "$cur" ] || exit 0
+list=${KBD_LAYOUTS:-$(echo "$cur" | tr ',' ' ')}
+first=${cur%%,*}
+
+# the layout after (or before, with "prev") the one in use
+next() {
+	echo "$list" | tr ' ' '\n' | sed '/^$/d' | awk -v c="$first" -v dir="$1" '
+		{ l[NR] = $0; if ($0 == c) i = NR }
+		END { if (NR == 0) exit; if (!i) i = (dir == "prev") ? 2 : 0
+		      i = (dir == "prev") ? i - 1 : i + 1
+		      if (i < 1) i = NR; if (i > NR) i = 1; print l[i] }'
+}
+
+switch() {
+	to=$(next "$1")
+	[ -n "$to" ] && [ "$to" != "$first" ] || return
+	# keep the other layouts as groups so their shortcuts still work
+	rest=$(echo "$list" | tr ' ' '\n' | sed '/^$/d' | grep -vx "$to" | paste -sd, -)
+	setxkbmap -layout "$to${rest:+,$rest}"
+	command -v pOS-remaps >/dev/null 2>&1 && pOS-remaps --once >/dev/null 2>&1
+	first=$to
+	pkill -RTMIN+$signal -x "${STATUSBAR:-dwmblocks}"
+}
+
+case $BLOCK_BUTTON in
+1|5) switch next ;;
+4) switch prev ;;
+3) notify-send "󰌌 Keyboard layouts" "$(echo "$list" | tr ' ' '\n' | sed '/^$/d' | sed "s/^$first\$/$first  (in use)/")" ;;
+esac
+
+printf '%s %s\n' "󰌌" "$(echo "$first" | tr '[:lower:]' '[:upper:]')"

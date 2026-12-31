@@ -1,0 +1,48 @@
+#!/bin/sh
+# Status bar block: what is playing (Spotify, mpv, browsers... anything
+# with MPRIS) through playerctl. Shows nothing when no player is open.
+#
+#   left click   play / pause
+#   middle click show the player's window title in a notification
+#   right click  next track
+#   wheel        previous / next track
+#
+# MEDIA_CHARS (default 32) is the longest title shown.
+
+max=${MEDIA_CHARS:-32}
+command -v playerctl >/dev/null 2>&1 || exit 0
+
+# the first player that plays, else the first paused one
+pick() {
+	paused=
+	for p in $(playerctl -l 2>/dev/null); do
+		case $(playerctl -p "$p" status 2>/dev/null) in
+		Playing) echo "$p"; return ;;
+		Paused) [ -n "$paused" ] || paused=$p ;;
+		esac
+	done
+	[ -n "$paused" ] && echo "$paused"
+}
+
+player=$(pick)
+[ -n "$player" ] || exit 0
+
+case $BLOCK_BUTTON in
+1) playerctl -p "$player" play-pause; sleep 0.2 ;;
+2) notify-send "󰝚 $player" "$(playerctl -p "$player" metadata --format '{{artist}}
+{{album}}
+{{title}}' 2>/dev/null)" ;;
+3|5) playerctl -p "$player" next; sleep 0.2 ;;
+4) playerctl -p "$player" previous; sleep 0.2 ;;
+esac
+
+status=$(playerctl -p "$player" status 2>/dev/null)
+title=$(playerctl -p "$player" metadata --format '{{title}}' 2>/dev/null)
+artist=$(playerctl -p "$player" metadata --format '{{artist}}' 2>/dev/null)
+[ -n "$title" ] || title=$player
+[ "$status" = Playing ] && icon="󰐊" || icon="󰏤"
+# "artist - title" when it fits, else the title alone, cut at MEDIA_CHARS
+awk -v i="$icon" -v t="$title" -v a="$artist" -v n="$max" 'BEGIN {
+	s = (a != "" && length(a) + length(t) + 3 <= n) ? a " - " t : t
+	if (length(s) > n) s = substr(s, 1, n - 1) "…"
+	print i " " s }'

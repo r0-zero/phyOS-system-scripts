@@ -113,6 +113,38 @@ After changing "keys.h", run this script to update your keybindings.
 .RS
 Change attributes (colors, keys, buttons, app settings) for pdwm. \fBpdwmc --help\fP for available options.
 .RE
+.SH STATUS BAR BLOCKS
+Blocks live in /usr/share/phyos/statusbar and are listed in
+"$HOME/.config/phyos/dwmblocks/statusbar/<name>.cfg"; turn them on in physettings or with
+\fBpOS-make-bar\fP. A block that has nothing to show (no GPU, no player, no VPN...) stays hidden.
+.TP
+.B pOS-updates
+Package updates (pacman, AUR with paru or yay; needs pacman-contrib). Left click lists them,
+right click updates in a terminal.
+.TP
+.B pOS-gpu
+GPU load, temperature and video memory (NVIDIA or AMD). Middle click opens nvtop.
+.TP
+.B pOS-media
+What is playing, through playerctl. Left click play/pause, right click or wheel for tracks.
+.TP
+.B pOS-mic
+Microphone volume and mute. Left click mutes, wheel changes the volume.
+.TP
+.B pOS-bluetooth
+Bluetooth state, connected device and its battery. Right click turns Bluetooth on or off.
+.TP
+.B pOS-netspeed
+Download and upload speed.
+.TP
+.B pOS-backlight
+Laptop screen brightness; the wheel changes it (brightnessctl or light).
+.TP
+.B pOS-kbd
+Keyboard layout; click to switch. Layouts come from \fBKBD_LAYOUTS\fP (e.g. "us tr") or setxkbmap.
+.TP
+.B pOS-vpn
+Tailscale, WireGuard, OpenVPN and NetworkManager VPNs that are up.
 .SH SEE ALSO
 .BR dwm (1)
 .SH MISSING/BUGS

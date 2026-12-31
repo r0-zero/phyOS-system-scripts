@@ -1,0 +1,38 @@
+#!/bin/sh
+# Status bar block: download and upload speed of all network interfaces
+# together (no loopback, containers, bridges or VPN tunnels, so nothing is
+# counted twice). Works with any interval; 1 or 2 seconds reads best.
+#
+#   left click   addresses of the interfaces
+
+state="${XDG_RUNTIME_DIR:-/tmp}/pOS-netspeed-$(id -u)"
+
+case $BLOCK_BUTTON in
+1) notify-send "󰇚 Network" "$(ip -br addr 2>/dev/null | grep -v '^lo ')" ;;
+esac
+
+now=$(date +%s.%N)
+read -r rx tx <<EOF
+$(awk 'NR > 2 {
+	gsub(":", " "); if ($1 ~ /^(lo|docker|veth|br-|virbr|vnet|tun|tap|wg|tailscale|zt)/) next
+	rx += $2; tx += $10 } END { printf "%.0f %.0f\n", rx, tx }' /proc/net/dev)
+EOF
+if [ -r "$state" ]; then
+	read -r t0 rx0 tx0 < "$state"
+else
+	t0='' rx0='' tx0=''
+fi
+echo "$now $rx $tx" > "$state"
+[ -n "$t0" ] || { echo "󰇚 0B 󰕒 0B"; exit 0; }
+
+awk -v t="$now" -v t0="$t0" -v r="$rx" -v r0="$rx0" -v s="$tx" -v s0="$tx0" '
+function human(b) {
+	if (b < 0) b = 0
+	if (b >= 1048576) return sprintf("%.1fM", b / 1048576)
+	if (b >= 1024) return sprintf("%.0fK", b / 1024)
+	return sprintf("%.0fB", b)
+}
+BEGIN {
+	dt = t - t0; if (dt <= 0) dt = 1
+	printf "󰇚 %s 󰕒 %s\n", human((r - r0) / dt), human((s - s0) / dt)
+}'

@@ -1,0 +1,31 @@
+#!/bin/sh
+# Status bar block: microphone volume and mute (PulseAudio / PipeWire).
+# Shows nothing when there is no microphone.
+#
+#   left click   mute / unmute
+#   right click  pavucontrol, input devices
+#   wheel        microphone volume up / down 5%
+
+signal=14
+command -v pactl >/dev/null 2>&1 || exit 0
+src=$(pactl get-default-source 2>/dev/null)
+# no microphone: only a monitor of an output is left
+case $src in ''|*.monitor) exit 0 ;; esac
+
+case $BLOCK_BUTTON in
+1) pactl set-source-mute @DEFAULT_SOURCE@ toggle ;;
+3) setsid -f pavucontrol --tab=4 >/dev/null 2>&1 ;;
+4) pactl set-source-volume @DEFAULT_SOURCE@ +5% ;;
+5) pactl set-source-volume @DEFAULT_SOURCE@ -5% ;;
+esac
+case $BLOCK_BUTTON in 1|4|5)
+	# another bar on another monitor shows it too
+	pkill -RTMIN+$signal -x "${STATUSBAR:-dwmblocks}" ;;
+esac
+
+vol=$(LC_ALL=C pactl get-source-volume @DEFAULT_SOURCE@ | grep -o '[0-9]*%' | head -n 1)
+if LC_ALL=C pactl get-source-mute @DEFAULT_SOURCE@ | grep -q yes; then
+	echo "󰍭"
+else
+	echo "󰍬 $vol"
+fi

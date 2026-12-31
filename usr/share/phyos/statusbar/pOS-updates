@@ -1,0 +1,57 @@
+#!/bin/sh
+# Status bar block: number of package updates (pacman, and the AUR when
+# paru or yay is installed). Shows nothing when the system is up to date.
+#
+#   left click   list the updates
+#   middle click check again now
+#   right click  update in a terminal, then refresh this block
+#
+# Needs checkupdates (pacman-contrib). The result is kept in
+# $XDG_CACHE_HOME/pOS-updates, so a check that fails (offline) shows the
+# last known count.
+
+signal=11
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/pOS-updates"
+
+aur_helper() {
+	for h in paru yay; do
+		command -v "$h" >/dev/null 2>&1 && { echo "$h"; return; }
+	done
+}
+
+check() {
+	command -v checkupdates >/dev/null 2>&1 || return 1
+	repo=$(checkupdates 2>/dev/null)
+	rc=$?
+	# checkupdates: 0 updates found, 2 none, anything else failed
+	[ $rc -eq 0 ] || [ $rc -eq 2 ] || return 1
+	aur=
+	h=$(aur_helper)
+	[ -n "$h" ] && aur=$("$h" -Qua 2>/dev/null)
+	mkdir -p "${cache%/*}"
+	printf '%s\n%s\n' "$repo" "$aur" | sed '/^$/d' > "$cache.tmp" && mv "$cache.tmp" "$cache"
+}
+
+case $BLOCK_BUTTON in
+1)
+	if [ -s "$cache" ]; then
+		notify-send "󰏖 Updates ($(wc -l < "$cache"))" "$(head -n 25 "$cache")"
+	else
+		notify-send "󰏖 Updates" "The system is up to date."
+	fi
+	exit ;;
+2) check; exit ;;
+3)
+	h=$(aur_helper)
+	[ -n "$h" ] && cmd="$h -Syu" || cmd="sudo pacman -Syu"
+	setsid -f "${TERMINAL:-st}" -e sh -c "$cmd; rm -f '$cache'; pkill -RTMIN+$signal -x '${STATUSBAR:-dwmblocks}'; printf '\nDone, press enter to close. '; read -r _"
+	exit ;;
+esac
+
+# check at most once an hour; physettings or a signal may run it sooner
+if [ -z "$(find "$cache" -mmin -55 2>/dev/null)" ]; then
+	check
+fi
+n=$(sed '/^$/d' "$cache" 2>/dev/null | wc -l)
+[ "$n" -gt 0 ] && echo "󰏖 $n"
+exit 0

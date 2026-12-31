@@ -20,3 +20,5 @@ else
 fi
 
 send_notification
+# the pOS-backlight status bar block shows the new value
+pkill -RTMIN+16 -x "${STATUSBAR:-dwmblocks}"

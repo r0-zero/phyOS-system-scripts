@@ -1,0 +1,38 @@
+#!/bin/sh
+# Status bar block: VPNs that are up (Tailscale, WireGuard, OpenVPN and
+# NetworkManager VPNs). Shows nothing when none is.
+#
+#   left click   details (Tailscale address, interfaces)
+
+names=
+add() { case " $names " in *" $1 "*) ;; *) names="${names:+$names }$1" ;; esac; }
+
+if command -v tailscale >/dev/null 2>&1 && ip link show tailscale0 >/dev/null 2>&1 &&
+	timeout 2 tailscale status >/dev/null 2>&1; then
+	add tailscale
+fi
+for i in $(ip -o link show type wireguard 2>/dev/null | awk -F': ' '{ print $2 }'); do
+	add "$i"
+done
+for i in $(ip -o link show 2>/dev/null | awk -F': ' '$2 ~ /^tun/ { print $2 }'); do
+	add "$i"
+done
+if command -v nmcli >/dev/null 2>&1; then
+	for n in $(nmcli -t -f TYPE,NAME connection show --active 2>/dev/null |
+		awk -F: '$1 == "vpn" { print $2 }' | tr ' ' '_'); do
+		add "$n"
+	done
+fi
+[ -n "$names" ] || exit 0
+
+if [ "$BLOCK_BUTTON" = 1 ]; then
+	info=$(for n in $names; do
+		if [ "$n" = tailscale ]; then
+			echo "tailscale $(timeout 2 tailscale ip -4 2>/dev/null | head -n 1)"
+		else
+			ip -br addr show "$n" 2>/dev/null || echo "$n"
+		fi
+	done)
+	notify-send "󰖂 VPN" "$info"
+fi
+echo "󰖂 $names"

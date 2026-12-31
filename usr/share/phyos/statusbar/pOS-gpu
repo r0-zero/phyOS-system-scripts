@@ -1,0 +1,54 @@
+#!/bin/sh
+# Status bar block: GPU load, temperature and video memory.
+# NVIDIA through nvidia-smi, AMD through sysfs. Shows nothing without a GPU
+# it can read.
+#
+#   left click   GPU details
+#   middle click nvtop (or nvidia-smi) in a terminal
+#
+# On a laptop whose NVIDIA GPU is powered down, nvidia-smi would wake it up
+# every few seconds and drain the battery, so the block stays empty then.
+
+nvidia_asleep() {
+	for d in /sys/bus/pci/devices/*; do
+		[ "$(cat "$d/vendor" 2>/dev/null)" = 0x10de ] || continue
+		case $(cat "$d/class" 2>/dev/null) in 0x03*) ;; *) continue ;; esac
+		[ "$(cat "$d/power/runtime_status" 2>/dev/null)" = suspended ] && return 0
+	done
+	return 1
+}
+
+case $BLOCK_BUTTON in
+1)
+	if command -v nvidia-smi >/dev/null 2>&1; then
+		notify-send "󰢮 GPU" "$(nvidia-smi --query-gpu=name,driver_version,power.draw,clocks.gr,fan.speed \
+			--format=csv,noheader | sed 's/, /\n/g')"
+	fi ;;
+2)
+	if command -v nvtop >/dev/null 2>&1; then setsid -f "${TERMINAL:-st}" -e nvtop
+	else setsid -f "${TERMINAL:-st}" -e sh -c 'watch -n 1 nvidia-smi'; fi ;;
+esac
+
+if command -v nvidia-smi >/dev/null 2>&1 && ! nvidia_asleep; then
+	line=$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total \
+		--format=csv,noheader,nounits 2>/dev/null | head -n 1)
+	[ -n "$line" ] || exit 0
+	echo "$line" | awk -F', *' '{ printf "󰢮 %d%% %d°C %.1f/%.0fG\n", $1, $2, $3 / 1024, $4 / 1024 }'
+	exit 0
+fi
+
+# AMD (amdgpu): the first card that reports its load
+for dev in /sys/class/drm/card*/device; do
+	[ -r "$dev/gpu_busy_percent" ] || continue
+	busy=$(cat "$dev/gpu_busy_percent")
+	temp=$(cat "$dev"/hwmon/hwmon*/temp1_input 2>/dev/null | head -n 1)
+	used=$(cat "$dev/mem_info_vram_used" 2>/dev/null)
+	total=$(cat "$dev/mem_info_vram_total" 2>/dev/null)
+	awk -v b="$busy" -v t="${temp:-0}" -v u="${used:-0}" -v m="${total:-0}" 'BEGIN {
+		printf "󰢮 %d%%", b
+		if (t > 0) printf " %d°C", t / 1000
+		if (m > 0) printf " %.1f/%.0fG", u / 1073741824, m / 1073741824
+		printf "\n" }'
+	exit 0
+done
+exit 0
