@@ -1,0 +1,49 @@
+#!/bin/sh
+# Status bar block: Bluetooth on or off, the connected device and its
+# battery when it reports one. Shows nothing without a Bluetooth adapter.
+#
+#   left click   blueman-manager (or bluetoothctl in a terminal)
+#   middle click list the connected devices
+#   right click  turn Bluetooth on / off
+
+signal=15
+command -v bluetoothctl >/dev/null 2>&1 || exit 0
+# bluetoothctl waits for bluetoothd for ever when it does not run
+bt() { timeout 3 bluetoothctl "$@" 2>/dev/null; }
+
+show=$(bt show) || exit 0
+echo "$show" | grep -q 'Powered:' || exit 0
+
+connected() { bt devices Connected | sed -n 's/^Device \([0-9A-F:]*\) \(.*\)/\1 \2/p'; }
+
+case $BLOCK_BUTTON in
+1)
+	if command -v blueman-manager >/dev/null 2>&1; then setsid -f blueman-manager >/dev/null 2>&1
+	else setsid -f "${TERMINAL:-st}" -e bluetoothctl; fi ;;
+2)
+	list=$(connected | cut -d' ' -f2-)
+	notify-send "󰂯 Bluetooth" "${list:-No device connected.}" ;;
+3)
+	if echo "$show" | grep -q 'Powered: yes'; then bt power off >/dev/null
+	else bt power on >/dev/null; fi
+	pkill -RTMIN+$signal -x "${STATUSBAR:-dwmblocks}"
+	exit ;;
+esac
+
+if ! echo "$show" | grep -q 'Powered: yes'; then
+	echo "󰂲"
+	exit 0
+fi
+dev=$(connected | head -n 1)
+if [ -z "$dev" ]; then
+	echo "󰂯"
+	exit 0
+fi
+mac=${dev%% *}
+name=${dev#* }
+n=$(connected | wc -l)
+bat=$(bt info "$mac" | sed -n 's/.*Battery Percentage:.*(\([0-9]*\)).*/\1/p')
+out="󰂱 $(printf '%s' "$name" | cut -c1-16)"
+[ "$n" -gt 1 ] && out="$out +$((n - 1))"
+[ -n "$bat" ] && out="$out $bat%"
+echo "$out"

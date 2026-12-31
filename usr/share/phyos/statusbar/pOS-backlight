@@ -1,0 +1,30 @@
+#!/bin/sh
+# Status bar block: screen brightness of a laptop panel. Shows nothing on a
+# screen without a backlight (most desktops).
+#
+#   wheel        brighter / darker 5% (brightnessctl or light)
+#   left click   brightness in a notification
+
+signal=16
+for d in /sys/class/backlight/*; do
+	[ -r "$d/brightness" ] && break
+done
+[ -r "$d/brightness" ] || exit 0
+
+step() {
+	if command -v brightnessctl >/dev/null 2>&1; then brightnessctl -q set "5%$1"
+	elif command -v light >/dev/null 2>&1; then
+		[ "$1" = + ] && light -A 5 || light -U 5
+	fi
+	pkill -RTMIN+$signal -x "${STATUSBAR:-dwmblocks}"
+}
+
+case $BLOCK_BUTTON in
+4) step + ;;
+5) step - ;;
+esac
+
+pct=$(awk -v c="$(cat "$d/brightness")" -v m="$(cat "$d/max_brightness")" \
+	'BEGIN { if (m > 0) printf "%d", c * 100 / m + 0.5 }')
+[ "$BLOCK_BUTTON" = 1 ] && notify-send "󰃠 Brightness" "$pct%"
+echo "󰃠 $pct%"
