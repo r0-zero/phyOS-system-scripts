@@ -7,7 +7,12 @@
 # You could set up a shell alias to view the full file in a pager in the
 # terminal if desired. This function will only be run once a day when needed.
 weatherreport="${XDG_DATA_HOME:-$HOME/.local/share}/weatherreport"
-getforecast() { curl -sf "wttr.in/$LOCATION" > "$weatherreport" || exit 1 ;}
+# A failed download keeps the last report: an empty file of today would show
+# nothing until tomorrow.
+getforecast() {
+	curl -sf -m 20 "wttr.in/$LOCATION" > "$weatherreport.tmp" && [ -s "$weatherreport.tmp" ] &&
+		mv "$weatherreport.tmp" "$weatherreport"
+}
 
 # Some very particular and terse stream manipulation. We get the maximum
 # precipitation chance and the daily high and low from the downloaded file and

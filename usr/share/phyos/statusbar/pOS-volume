@@ -12,7 +12,7 @@ esac
 function send_notification {
   iconSound=""
   iconMuted=""
-  if [ $(pamixer --get-mute) = true ]; then
+  if [ "$mute" = true ]; then
     dunstify --close=3
     dunstify -r 3 -a center --timeout=1500 -i "$pOS_NOTIF_IMG_DIR/mute.png" ""
   else
@@ -22,8 +22,10 @@ function send_notification {
 }
 
 vol="$(pamixer --get-volume)"
+mute="$(pamixer --get-mute)"
+[ -n "$vol" ] || exit 0 # no sound server
 
-[ $(pamixer --get-mute) = true ] && send_notification && echo ﱝ && exit
+[ "$mute" = true ] && send_notification && echo ﱝ && exit
 
 if [ "$vol" -gt "70" ]; then
 	icon=""

@@ -14,12 +14,11 @@ dir="${XDG_DATA_HOME:-$HOME/.local/share}/crypto-prices"
 
 getprices() { # The command to get the desired prices
 	printprices
-	{ rm -rf "${dir:?}/*"
-	echo "$coins" | while IFS=';' read -r human web icon; do
-		val="$(curl -s "rate.sx/1$web")" && [ ! -z "$web" ] &&
+	{ echo "$coins" | while IFS=';' read -r human web icon; do
+		[ -n "$web" ] && val="$(curl -sf -m 20 "rate.sx/1$web")" &&
 		echo "$icon;$val;$human" > "$dir/$web"
 	done; [ -d "$dir" ] && touch "$dir"
-	pkill -RTMIN+6 "${STATUSBAR:-dwmblocks}" ;} &
+	pkill -RTMIN+6 "${STATUSBAR:-dwmblocks}" ;} > /dev/null 2>&1 & # the bar waits until nobody holds its pipe
 	exit
 	}
 
@@ -34,7 +33,7 @@ printprices() { # Print/format all prices
 [ ! -d "$dir" ] && mkdir -p "$dir" && { getprices; exit ;}
 
 # If currencies haven't been updated today, try to update them.
-[ -z "$(find "$HOME/.local/share/crypto-prices" -mmin -5)" ] &&
+[ -z "$(find "$dir" -mmin -5)" ] &&
 	{ ping -q -c 1 example.org >/dev/null 2>&1 && getprices ;} || printprices
 
 case $BLOCK_BUTTON in
