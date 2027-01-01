@@ -9,15 +9,20 @@ do
         dunstify -a center --timeout=1500 -i "$pOS_NOTIF_IMG_DIR/battery-charge.png" ""
     fi
 
-	if [ "$capacity" -le 20 ]; then
-		[ ! -f /tmp/batstat ] || [ $( cat /tmp/batstat ) -ne "20" ] && [ $status = "DC" ] && echo 20 > /tmp/batstat && dunstify -r 5 -a top-center -u critical "" "BATTERY CRITICAL <20%" && systemctl --user start battery-low
-	elif [ "$capacity" -le 10 ]; then
-		[ ! -f /tmp/batstat ] || [ $( cat /tmp/batstat ) -ne "10" ] && [ $status = "DC" ] && echo 10 > /tmp/batstat && dunstify -r 5 -a top-center -u critical "" "BATTERY CRITICAL <10%"
-	elif [ "$capacity" -le 5 ]; then
-		[ ! -f /tmp/batstat ] || [ $( cat /tmp/batstat ) -ne "5" ] && [ $status = "DC" ] && echo 5 > /tmp/batstat && dunstify -r 5 -a top-center -u critical "" "BATTERY CRITICAL!! <5%" && systemctl --user start battery-low
+	# warn once at 20, 10 and 5 percent; charging starts over
+	level=
+	[ "$capacity" -le 20 ] && level=20
+	[ "$capacity" -le 10 ] && level=10
+	[ "$capacity" -le 5 ] && level=5
+	if [ "$status" != "DC" ]; then
+		rm -f /tmp/batstat
+	elif [ -n "$level" ] && [ "$(cat /tmp/batstat 2>/dev/null)" != "$level" ]; then
+		echo $level > /tmp/batstat
+		dunstify -r 5 -a top-center -u critical "" "BATTERY CRITICAL <$level%"
+		[ $level != 10 ] && systemctl --user start battery-low
 	fi
 
-	if [ $status = "DC" ]; then
+	if [ "$status" = "DC" ]; then
 		case 1 in
 			$(( $capacity <= 10 ))) status="" ;;
 			$(( $capacity <= 20 ))) status="" ;;
@@ -30,7 +35,7 @@ do
 			$(( $capacity <= 90 ))) status="" ;;
 			 				     *) status="" ;;
 		 esac
-	elif [ $status = "C" ]; then
+	elif [ "$status" = "C" ]; then
 		case 1 in
 			$(( $capacity <= 10 ))) status="" ;;
 			$(( $capacity <= 20 ))) status="" ;;

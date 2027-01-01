@@ -108,6 +108,8 @@ managedsize=$n
 
 
 [[ ! -f "$HOME/.phypin" ]] && printf "$header\n" > "$HOME/.phypin"
-sed -i "/$class/d;/$instance/d" "$HOME/.phypin"
+# only this program's lines: "st" must not take the ones of Steam along
+awk -v c="$class" -v i="$instance" '$1 != c && $2 != i || /^#/' "$HOME/.phypin" > "$HOME/.phypin.tmp" &&
+	mv "$HOME/.phypin.tmp" "$HOME/.phypin"
 printf "$class $instance $title $tagsmask $isfloating $isterminal $iscentered $noswallow $managedsize $monitor\n" >> "$HOME/.phypin"
 pOS-powermenu restart
