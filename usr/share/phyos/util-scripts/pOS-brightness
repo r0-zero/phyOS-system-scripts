@@ -2,8 +2,8 @@
 
 
 function send_notification {
-  bar=$(seq --separator="─" 0 "$(( brightness / 5 ))" | sed 's/[0-9]//g')
-  dunstify -r 3 -a top-center -u normal "$icon $bar"
+  # dunst draws the level as a progress bar from the value hint
+  dunstify -r 3 -a top-center -u normal -h int:value:"$brightness" "$icon" "$brightness%"
 }
 
 brightness="$(light -G)"
